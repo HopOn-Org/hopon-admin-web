@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { mockKeycloak, authOrigin } from './keycloak-mock'
 
-const profileUrl = 'http://localhost:5173/identity-api/api/v1/users/me'
+const profileUrl = 'http://localhost:5187/identity-api/api/v1/users/me'
 
 test('profile request uses the current Bearer token and displays API data instead of token profile', async ({
   page,
@@ -213,7 +213,7 @@ test('non-admin is denied even on deep links and can end the Keycloak session', 
     page.getByRole('heading', { name: 'Keycloak signed out' }),
   ).toBeVisible()
   expect(requests.logouts[0].searchParams.get('post_logout_redirect_uri')).toBe(
-    'http://localhost:5173',
+    'http://localhost:5187',
   )
 })
 
@@ -272,7 +272,7 @@ test('logout is available in the workspace and returns to the app origin', async
     page.getByRole('heading', { name: 'Keycloak signed out' }),
   ).toBeVisible()
   expect(requests.logouts[0].searchParams.get('post_logout_redirect_uri')).toBe(
-    'http://localhost:5173',
+    'http://localhost:5187',
   )
 })
 
@@ -281,7 +281,7 @@ test('invalid callback fails closed with a retry screen', async ({ page }) => {
   await page.route(`${authOrigin}/**/token`, (route) =>
     route.fulfill({
       status: 400,
-      headers: { 'access-control-allow-origin': 'http://localhost:5173' },
+      headers: { 'access-control-allow-origin': 'http://localhost:5187' },
       json: { error: 'invalid_grant' },
     }),
   )

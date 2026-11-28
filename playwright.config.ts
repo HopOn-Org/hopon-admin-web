@@ -1,4 +1,4 @@
-﻿import { defineConfig, devices } from '@playwright/test'
+import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: './tests',
@@ -6,14 +6,14 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: 'http://localhost:5187',
     trace: 'retain-on-failure',
     ...devices['Desktop Chrome'],
     channel: 'chrome',
   },
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
+    command: 'npm run dev -- --port 5187 --strictPort --bypass-lock',
+    url: 'http://localhost:5187',
     reuseExistingServer: !process.env.CI,
   },
 })

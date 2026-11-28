@@ -49,6 +49,7 @@ const navigation = [
       { label: 'Passengers', path: '/passengers', icon: Users },
       { label: 'Drivers', path: '/drivers', icon: ShieldCheck },
       { label: 'Vehicles', path: '/vehicles', icon: CarFront },
+      { label: 'Vehicle types', path: '/vehicle-types', icon: CarFront },
       { label: 'Rides', path: '/rides', icon: Route },
       { label: 'Manage admin users', path: '/admin-users', icon: UserCog },
     ],

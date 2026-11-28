@@ -4,6 +4,14 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/identity-api/api/v1/admin/vehicle-types",
+      "destination": "https://hopon-identity-service-183823945736.asia-south1.run.app/api/v1/admin/vehicle-types"
+    },
+    {
+      "source": "/identity-api/api/v1/admin/vehicle-types/:id",
+      "destination": "https://hopon-identity-service-183823945736.asia-south1.run.app/api/v1/admin/vehicle-types/:id"
+    },
+    {
       "source": "/identity-api/api/v1/admin/users",
       "destination": "https://hopon-identity-service-183823945736.asia-south1.run.app/api/v1/admin/users"
     },
@@ -18,6 +26,20 @@
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
+    {
+      "source": "/identity-api/api/v1/admin/vehicle-types",
+      "headers": [
+        { "key": "Cache-Control", "value": "private, no-store" },
+        { "key": "Vercel-CDN-Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/identity-api/api/v1/admin/vehicle-types/:id",
+      "headers": [
+        { "key": "Cache-Control", "value": "private, no-store" },
+        { "key": "Vercel-CDN-Cache-Control", "value": "no-store" }
+      ]
+    },
     {
       "source": "/identity-api/api/v1/admin/users",
       "headers": [

@@ -28,11 +28,11 @@ export async function mockKeycloak(
   const jwt = (claims: Record<string, unknown>) =>
     `${Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url')}.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.test-signature`
   const headers = {
-    'access-control-allow-origin': 'http://localhost:5173',
+    'access-control-allow-origin': 'http://localhost:5187',
     'access-control-allow-credentials': 'true',
     'access-control-allow-headers': 'content-type',
   }
-  await page.route('http://localhost:5173/identity-api/**', async (route) => {
+  await page.route('http://localhost:5187/identity-api/**', async (route) => {
     if (route.request().method() === 'OPTIONS') {
       await route.fulfill({
         status: 204,

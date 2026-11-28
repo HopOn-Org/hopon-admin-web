@@ -116,7 +116,7 @@ test('map filters, transaction details and CSV exports work locally', async ({
   const remoteRequests: string[] = []
   page.on('request', (request) => {
     if (
-      !request.url().startsWith('http://localhost:5173') &&
+      !request.url().startsWith('http://localhost:5187') &&
       !request.url().startsWith(authOrigin) &&
       !request
         .url()
@@ -215,6 +215,11 @@ test('mobile navigation and all pages stay within the viewport', async ({
   await page.screenshot({ path: 'test-results/mobile.png', fullPage: true })
   await page.setViewportSize({ width: 1440, height: 1100 })
   await page.goto('/dashboard')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Dashboard')
-  await page.screenshot({ path: 'test-results/dashboard-theme.png', fullPage: true })
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    'Dashboard',
+  )
+  await page.screenshot({
+    path: 'test-results/dashboard-theme.png',
+    fullPage: true,
+  })
 })

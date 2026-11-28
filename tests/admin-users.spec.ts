@@ -97,138 +97,140 @@ test('admin list handles empty responses and retries a failed request', async ({
   ).toBeDisabled()
 })
 
-superAdminTest('create admin submits authenticated user details and refreshes the list', async ({
-  page,
-}) => {
-  const created = {
-    keycloak_user_id: 'admin-user-created',
-    username: 'new.admin',
-    first_name: 'New',
-    last_name: 'Admin',
-    email: 'new.admin@example.com',
-    status: 'ACTIVE',
-  }
-  let submittedBody: Record<string, string> | undefined
-  let authorization: string | undefined
-  await page.route(url, async (route) => {
-    if (route.request().method() === 'POST') {
-      authorization = route.request().headers().authorization
-      submittedBody = route.request().postDataJSON()
-      await route.fulfill({ json: created })
-      return
+superAdminTest(
+  'create admin submits authenticated user details and refreshes the list',
+  async ({ page }) => {
+    const created = {
+      keycloak_user_id: 'admin-user-created',
+      username: 'new.admin',
+      first_name: 'New',
+      last_name: 'Admin',
+      email: 'new.admin@example.com',
+      status: 'ACTIVE',
     }
-    await route.fulfill({ json: submittedBody ? [created] : [] })
-  })
-  await page.goto('/admin-users')
-  await page.getByRole('button', { name: 'Create admin' }).click()
-  await page.getByLabel('Username').fill('new.admin')
-  await page.getByLabel('Password').fill('secure-password')
-  await page.getByLabel('First name').fill('New')
-  await page.getByLabel('Last name').fill('Admin')
-  await page.getByLabel('Email').fill('new.admin@example.com')
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Create admin' })
-    .click()
-  await expect(page.getByRole('dialog')).not.toBeVisible()
-  await expect(page.locator('tbody')).toContainText('new.admin')
-  expect(authorization).toMatch(/^Bearer .+\.test-signature$/)
-  expect(submittedBody).toEqual({
-    username: 'new.admin',
-    password: 'secure-password',
-    first_name: 'New',
-    last_name: 'Admin',
-    email: 'new.admin@example.com',
-  })
-})
+    let submittedBody: Record<string, string> | undefined
+    let authorization: string | undefined
+    await page.route(url, async (route) => {
+      if (route.request().method() === 'POST') {
+        authorization = route.request().headers().authorization
+        submittedBody = route.request().postDataJSON()
+        await route.fulfill({ json: created })
+        return
+      }
+      await route.fulfill({ json: submittedBody ? [created] : [] })
+    })
+    await page.goto('/admin-users')
+    await page.getByRole('button', { name: 'Create admin' }).click()
+    await page.getByLabel('Username').fill('new.admin')
+    await page.getByLabel('Password').fill('secure-password')
+    await page.getByLabel('First name').fill('New')
+    await page.getByLabel('Last name').fill('Admin')
+    await page.getByLabel('Email').fill('new.admin@example.com')
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Create admin' })
+      .click()
+    await expect(page.getByRole('dialog')).not.toBeVisible()
+    await expect(page.locator('tbody')).toContainText('new.admin')
+    expect(authorization).toMatch(/^Bearer .+\.test-signature$/)
+    expect(submittedBody).toEqual({
+      username: 'new.admin',
+      password: 'secure-password',
+      first_name: 'New',
+      last_name: 'Admin',
+      email: 'new.admin@example.com',
+    })
+  },
+)
 
-superAdminTest('create admin displays permission errors without closing the form', async ({
-  page,
-}) => {
-  await page.route(url, (route) =>
-    route.request().method() === 'POST'
-      ? route.fulfill({ status: 403, json: { error: 'forbidden' } })
-      : route.fulfill({ json: [] }),
-  )
-  await page.goto('/admin-users')
-  await page.getByRole('button', { name: 'Create admin' }).click()
-  await page.getByLabel('Username').fill('new.admin')
-  await page.getByLabel('Password').fill('secure-password')
-  await page.getByLabel('First name').fill('New')
-  await page.getByLabel('Last name').fill('Admin')
-  await page.getByLabel('Email').fill('new.admin@example.com')
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Create admin' })
-    .click()
-  await expect(page.getByRole('alert')).toHaveText(
-    'You do not have permission to create admin users.',
-  )
-  await expect(page.getByRole('dialog')).toBeVisible()
-})
+superAdminTest(
+  'create admin displays permission errors without closing the form',
+  async ({ page }) => {
+    await page.route(url, (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 403, json: { error: 'forbidden' } })
+        : route.fulfill({ json: [] }),
+    )
+    await page.goto('/admin-users')
+    await page.getByRole('button', { name: 'Create admin' }).click()
+    await page.getByLabel('Username').fill('new.admin')
+    await page.getByLabel('Password').fill('secure-password')
+    await page.getByLabel('First name').fill('New')
+    await page.getByLabel('Last name').fill('Admin')
+    await page.getByLabel('Email').fill('new.admin@example.com')
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Create admin' })
+      .click()
+    await expect(page.getByRole('alert')).toHaveText(
+      'You do not have permission to create admin users.',
+    )
+    await expect(page.getByRole('dialog')).toBeVisible()
+  },
+)
 
-superAdminTest('update admin submits editable fields to the selected user and refreshes the list', async ({
-  page,
-}) => {
-  const updated = {
-    ...user,
-    first_name: 'Updated',
-    status: 'SUSPENDED',
-  }
-  const requests: {
-    url: string
-    authorization?: string
-    body: unknown
-  }[] = []
-  await page.route(url, async (route) => {
-    const request = route.request()
-    if (request.method() === 'PUT') {
-      requests.push({
-        url: request.url(),
-        authorization: request.headers().authorization,
-        body: request.postDataJSON(),
-      })
-      await route.fulfill({ json: updated })
-      return
+superAdminTest(
+  'update admin submits editable fields to the selected user and refreshes the list',
+  async ({ page }) => {
+    const updated = {
+      ...user,
+      first_name: 'Updated',
+      status: 'SUSPENDED',
     }
-    await route.fulfill({ json: [requests.length ? updated : user] })
-  })
-  await page.goto('/admin-users')
-  await page.getByRole('button', { name: 'Edit admin.one' }).click()
-  await page.getByLabel('First name').fill('Updated')
-  await page.getByLabel('Status').selectOption('SUSPENDED')
-  await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByRole('dialog')).not.toBeVisible()
-  await expect(page.locator('tbody')).toContainText('Updated One')
-  await expect(page.locator('tbody')).toContainText('Suspended')
-  expect(requests).toHaveLength(1)
-  expect(requests[0].url).toContain(
-    '/api/v1/admin/users/admin-user-1',
-  )
-  expect(requests[0].authorization).toMatch(/^Bearer .+\.test-signature$/)
-  expect(requests[0].body).toEqual({
-    first_name: 'Updated',
-    last_name: 'One',
-    status: 'SUSPENDED',
-  })
-})
+    const requests: {
+      url: string
+      authorization?: string
+      body: unknown
+    }[] = []
+    await page.route(url, async (route) => {
+      const request = route.request()
+      if (request.method() === 'PUT') {
+        requests.push({
+          url: request.url(),
+          authorization: request.headers().authorization,
+          body: request.postDataJSON(),
+        })
+        await route.fulfill({ json: updated })
+        return
+      }
+      await route.fulfill({ json: [requests.length ? updated : user] })
+    })
+    await page.goto('/admin-users')
+    await page.getByRole('button', { name: 'Edit admin.one' }).click()
+    await page.getByLabel('First name').fill('Updated')
+    await page.getByLabel('Status').selectOption('SUSPENDED')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByRole('dialog')).not.toBeVisible()
+    await expect(page.locator('tbody')).toContainText('Updated One')
+    await expect(page.locator('tbody')).toContainText('Suspended')
+    expect(requests).toHaveLength(1)
+    expect(requests[0].url).toContain('/api/v1/admin/users/admin-user-1')
+    expect(requests[0].authorization).toMatch(/^Bearer .+\.test-signature$/)
+    expect(requests[0].body).toEqual({
+      first_name: 'Updated',
+      last_name: 'One',
+      status: 'SUSPENDED',
+    })
+  },
+)
 
-superAdminTest('update admin keeps the edit form open when the service rejects the request', async ({
-  page,
-}) => {
-  await page.route(url, (route) =>
-    route.request().method() === 'PUT'
-      ? route.fulfill({ status: 403, json: { error: 'forbidden' } })
-      : route.fulfill({ json: [user] }),
-  )
-  await page.goto('/admin-users')
-  await page.getByRole('button', { name: 'Edit admin.one' }).click()
-  await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByRole('alert')).toHaveText(
-    'You do not have permission to update admin users.',
-  )
-  await expect(page.getByRole('dialog')).toBeVisible()
-})
+superAdminTest(
+  'update admin keeps the edit form open when the service rejects the request',
+  async ({ page }) => {
+    await page.route(url, (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill({ status: 403, json: { error: 'forbidden' } })
+        : route.fulfill({ json: [user] }),
+    )
+    await page.goto('/admin-users')
+    await page.getByRole('button', { name: 'Edit admin.one' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByRole('alert')).toHaveText(
+      'You do not have permission to update admin users.',
+    )
+    await expect(page.getByRole('dialog')).toBeVisible()
+  },
+)
 
 test('ADMIN can view admin users but cannot create or edit them', async ({
   page,
@@ -242,9 +244,9 @@ test('ADMIN can view admin users but cannot create or edit them', async ({
   await expect(
     page.getByRole('button', { name: 'Edit admin.one', exact: true }),
   ).toHaveCount(0)
-  await expect(
-    page.getByRole('columnheader', { name: 'Actions' }),
-  ).toHaveCount(0)
+  await expect(page.getByRole('columnheader', { name: 'Actions' })).toHaveCount(
+    0,
+  )
 })
 
 test('admin list reports forbidden access without unlocking it or blocking other pages', async ({

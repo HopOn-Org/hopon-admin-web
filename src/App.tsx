@@ -74,6 +74,11 @@ const Settings = lazy(() =>
   })),
 )
 const queryClient = new QueryClient()
+const VehicleTypes = lazy(() =>
+  import('./features/vehicle-types/vehicle-types-page').then((m) => ({
+    default: m.VehicleTypesPage,
+  })),
+)
 const AdminUsers = lazy(() =>
   import('./features/admin-users/admin-users-page').then((m) => ({
     default: m.AdminUsersPage,
@@ -138,6 +143,7 @@ export default function App() {
                 { path: '/drivers', element: <Drivers /> },
                 { path: '/drivers/:id', element: <DriverDetail /> },
                 { path: '/vehicles', element: <Vehicles /> },
+                { path: '/vehicle-types', element: <VehicleTypes /> },
                 { path: '/live-map', element: <LiveMap /> },
                 { path: '/rides', element: <Rides /> },
                 { path: '/rides/:id', element: <RideDetail /> },

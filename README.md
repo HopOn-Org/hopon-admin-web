@@ -22,7 +22,7 @@ npm run lint       # Oxlint
 npm run format     # Prettier
 ```
 
-Playwright uses installed Google Chrome. It starts a local Vite server or reuses one already running on port 5173. For another browser, update `channel` in `playwright.config.ts` and install that browser as needed.
+Playwright uses installed Google Chrome. It starts a local Vite server or reuses one already running on port 5187. For another browser, update `channel` in `playwright.config.ts` and install that browser as needed.
 
 ## Included screens
 
@@ -78,3 +78,15 @@ For Vercel, build with `npm run build` and serve `dist/`. The included `vercel.j
 Pagination uses server limit/offset values. The API supplies an array without a total, so Next is enabled when the returned page is full. Search and CSV export apply only to the current page. Refresh, empty results, permission denial, malformed responses, and request errors have dedicated UI states. A 401 expires the local session. No delete or role-assignment endpoint is called.
 
 Both admitted frontend roles can navigate to the page; the Identity Service independently determines permission and can return 403. Redeploy Vercel to apply the admin user collection and item path rewrites. No pasted example tokens are used.
+
+## Vehicle type management
+
+**Vehicle types** in the sidebar opens `/vehicle-types` for both ADMIN and SUPER_ADMIN. The page calls the existing Identity Service endpoints using the current refreshed Keycloak token:
+
+- `GET /api/v1/admin/vehicle-types` lists all categories.
+- `POST /api/v1/admin/vehicle-types` creates a type with `{ code, name }`.
+- `PUT /api/v1/admin/vehicle-types/:id` updates the selected type with `{ code, name }`.
+
+Add/edit dialogs validate required fields and uppercase codes, retain input after errors, and prevent repeated submissions while saving. Saved data updates the list and triggers a server refresh. Search applies to the returned list. No deletion or local demo fallback is provided. The backend independently enforces authorization.
+
+Vite's existing proxy handles development requests. Redeploy Vercel to enable the new collection/item rewrites in `vercel.json`. The upstream remains `https://hopon-identity-service-183823945736.asia-south1.run.app`. Browser workflow tests mock the server; they do not create real vehicle types.
