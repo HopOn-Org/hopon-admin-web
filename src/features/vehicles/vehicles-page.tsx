@@ -1,181 +1,228 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { CarFront, Bike, Navigation, ArrowUpRight } from 'lucide-react'
-import type { ColumnDef } from '@tanstack/react-table'
-import type { Driver } from '../../types'
-import { useStore } from '../../lib/store'
+﻿import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { useAuthentication } from '../auth/authentication-gate'
 import {
-  Avatar,
   Badge,
   Card,
-  ExportButton,
   PageHeading,
   SearchInput,
+  ExportButton,
 } from '../../components/shared/common'
-import { DataTable } from '../../components/shared/data-table'
 import { Button } from '../../components/ui/button'
+import { statusLabel } from '../drivers/review-components'
+import { listVehicles } from './api'
 
 export function VehiclesPage() {
-  const drivers = useStore((s) => s.drivers)
+  const { user } = useAuthentication()
+  const [params, setParams] = useSearchParams()
+  const limit = params.get('limit') === '50' ? 50 : 20
+  const value = Number(params.get('offset') || 0)
+  const offset = Number.isSafeInteger(value) && value >= 0 ? value : 0
   const [search, setSearch] = useState('')
-  const [type, setType] = useState('All')
-  const [status, setStatus] = useState('All')
-  const filtered = drivers.filter(
-    (d) =>
-      `${d.vehicle} ${d.plate} ${d.name}`
+  const [type, setType] = useState('ALL')
+  const [status, setStatus] = useState('ALL')
+  const query = useQuery({
+    queryKey: ['vehicles', user?.subject, limit, offset],
+    queryFn: ({ signal }) => listVehicles(limit, offset, signal),
+    retry: false,
+  })
+  const vehicles = query.data?.vehicles || []
+  const rows = vehicles.filter(
+    (v) =>
+      `${v.registration_number} ${v.make || ''} ${v.model || ''} ${v.driver?.first_name || ''} ${v.driver?.last_name || ''}`
         .toLowerCase()
         .includes(search.toLowerCase()) &&
-      (type === 'All' || d.vehicleType === type) &&
-      (status === 'All' || d.verification === status),
+      (type === 'ALL' || v.vehicle_type === type) &&
+      (status === 'ALL' || v.verification_status === status),
   )
-  const columns: ColumnDef<Driver, unknown>[] = [
-    {
-      accessorKey: 'vehicle',
-      header: 'Vehicle',
-      cell: ({ row }) => (
-        <div className="flex items-center gap-3">
-          <span className="rounded-lg bg-slate-50 p-3 text-slate-400">
-            <CarFront size={24} />
-          </span>
-          <div className="font-medium">
-            {row.original.vehicle}
-            <p className="mt-1 text-sm font-normal text-slate-400">
-              2022 · {row.index % 2 ? 'White' : 'Silver'}
-            </p>
-          </div>
-        </div>
-      ),
-    },
-    {
-      accessorKey: 'plate',
-      header: 'License plate',
-      cell: ({ row }) => (
-        <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-sm font-medium">
-          {row.original.plate}
-        </span>
-      ),
-    },
-    { accessorKey: 'vehicleType', header: 'Type' },
-    {
-      accessorKey: 'name',
-      header: 'Registered driver',
-      cell: ({ row }) => (
-        <Link
-          to="/drivers"
-          className="flex items-center gap-2 hover:text-brand-700"
-        >
-          <Avatar name={row.original.name} size="sm" index={row.index} />
-          {row.original.name}
-        </Link>
-      ),
-    },
-    {
-      accessorKey: 'verification',
-      header: 'Verification',
-      cell: ({ row }) => <Badge>{row.original.verification}</Badge>,
-    },
-    { accessorKey: 'area', header: 'Service area' },
-    {
-      id: 'actions',
-      header: '',
-      cell: ({ row }) => (
-        <Button asChild variant="ghost" size="icon">
-          <Link
-            aria-label={`View vehicle for ${row.original.name}`}
-            to="/drivers"
-          >
-            <ArrowUpRight size={16} />
-          </Link>
-        </Button>
-      ),
-    },
-  ]
+  function navigate(nextLimit: number, nextOffset: number) {
+    setSearch('')
+    setType('ALL')
+    setStatus('ALL')
+    setParams({ limit: String(nextLimit), offset: String(nextOffset) })
+  }
   return (
     <>
       <PageHeading
         title="Vehicles"
-        description="Your fleet, organized. View vehicles and their registered drivers."
+        description="View registered vehicles and their drivers. Search and filters apply to the current page."
         actions={
-          <ExportButton
-            filename="hopon-vehicles.csv"
-            rows={filtered.map((d) => ({
-              Plate: d.plate,
-              Vehicle: d.vehicle,
-              Type: d.vehicleType,
-              Driver: d.name,
-              Verification: d.verification,
-              Area: d.area,
-            }))}
-          />
+          <>
+            <Button
+              variant="outline"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              Refresh
+            </Button>
+            <ExportButton
+              filename="hopon-vehicles-page.csv"
+              rows={rows.map((v) => ({
+                Registration: v.registration_number,
+                Type: v.vehicle_type_name,
+                Make: v.make || '',
+                Model: v.model || '',
+                Year: v.manufacture_year || '',
+                Color: v.color || '',
+                Driver: [v.driver?.first_name, v.driver?.last_name]
+                  .filter(Boolean)
+                  .join(' '),
+                Verification: v.verification_status,
+              }))}
+            />
+          </>
         }
       />
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        {[
-          { name: 'Car', icon: CarFront, color: 'bg-blue-50 text-blue-700' },
-          {
-            name: 'Tuk',
-            icon: Navigation,
-            color: 'bg-brand-50 text-brand-700',
-          },
-          { name: 'Bike', icon: Bike, color: 'bg-amber-50 text-amber-700' },
-        ].map((v) => (
-          <button
-            key={v.name}
-            onClick={() => setType(type === v.name ? 'All' : v.name)}
-            className={`flex items-center gap-4 rounded-xl border bg-white p-5 text-left shadow-xs transition-colors ${type === v.name ? 'border-brand-500 ring-1 ring-brand-500' : 'border-slate-200 hover:border-brand-300'}`}
-          >
-            <span className={`rounded-xl p-3 ${v.color}`}>
-              <v.icon size={24} />
-            </span>
-            <div>
-              <p className="text-sm text-slate-500">
-                {v.name === 'Tuk' ? 'Tuk-tuks' : `${v.name}s`}
-              </p>
-              <p className="mt-1 text-2xl font-semibold">
-                {drivers.filter((d) => d.vehicleType === v.name).length}
-              </p>
-            </div>
-          </button>
-        ))}
-      </div>
       <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+        <div className="flex flex-wrap items-center gap-3 p-5">
           <SearchInput
             value={search}
             onChange={setSearch}
             placeholder="Search vehicle, plate, or driver..."
           />
-          <div className="flex gap-2">
-            <select
-              aria-label="Vehicle verification"
-              className="select"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-            >
-              <option value="All">All verification</option>
-              <option>Approved</option>
-              <option>Pending</option>
-              <option>Rejected</option>
-            </select>
-            <select
-              aria-label="Vehicle category"
-              className="select"
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-            >
-              <option value="All">All types</option>
-              <option>Car</option>
-              <option>Tuk</option>
-              <option>Bike</option>
-            </select>
-          </div>
+          <select
+            aria-label="Vehicle verification"
+            className="select"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            <option value="ALL">All verification</option>
+            {['APPROVED', 'PENDING', 'REJECTED', 'SUSPENDED'].map((s) => (
+              <option key={s} value={s}>
+                {statusLabel(s)}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Vehicle category"
+            className="select"
+            value={type}
+            onChange={(e) => setType(e.target.value)}
+          >
+            <option value="ALL">All types on this page</option>
+            {Array.from(
+              new Map(
+                vehicles.map((v) => [v.vehicle_type, v.vehicle_type_name]),
+              ),
+            ).map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Page size"
+            className="select"
+            value={limit}
+            onChange={(e) => navigate(Number(e.target.value), 0)}
+          >
+            <option value="20">20 per page</option>
+            <option value="50">50 per page</option>
+          </select>
         </div>
-        <DataTable
-          key={`${search}-${type}-${status}`}
-          data={filtered}
-          columns={columns}
-          noun="vehicles"
-        />
+        {query.isPending ? (
+          <p role="status" className="p-8">
+            Loading vehicles...
+          </p>
+        ) : query.error ? (
+          <div role="alert" className="p-5">
+            <p className="mb-4 text-sm text-red-700">{query.error.message}</p>
+            <Button variant="outline" onClick={() => void query.refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table aria-label="Vehicles" className="w-full text-left text-sm">
+                <thead className="bg-slate-50 text-slate-500">
+                  <tr>
+                    {[
+                      'Vehicle',
+                      'Registration number',
+                      'Type',
+                      'Registered driver',
+                      'Verification',
+                    ].map((label) => (
+                      <th className="px-5 py-4 font-medium" key={label}>
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((v) => (
+                    <tr key={v.id} className="border-t border-slate-100">
+                      <td className="px-5 py-4">
+                        <p className="font-medium">
+                          {[v.make, v.model].filter(Boolean).join(' ') ||
+                            'Not provided'}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {[v.manufacture_year, v.color]
+                            .filter(Boolean)
+                            .join(' · ') || 'Year and color not provided'}
+                        </p>
+                      </td>
+                      <td className="px-5 py-4 font-mono">
+                        {v.registration_number}
+                      </td>
+                      <td className="px-5 py-4">
+                        {v.vehicle_type_name || v.vehicle_type}
+                      </td>
+                      <td className="px-5 py-4">
+                        {v.driver ? (
+                          <Link
+                            className="font-medium text-brand-600"
+                            to={`/drivers/${encodeURIComponent(v.driver.id)}`}
+                          >
+                            {[v.driver.first_name, v.driver.last_name]
+                              .filter(Boolean)
+                              .join(' ') || 'View driver'}
+                          </Link>
+                        ) : (
+                          'Not assigned'
+                        )}
+                      </td>
+                      <td className="px-5 py-4">
+                        <Badge>{statusLabel(v.verification_status)}</Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!rows.length && (
+                <p className="p-10 text-center text-sm text-slate-500">
+                  {vehicles.length
+                    ? 'No matching vehicles on this page.'
+                    : 'No vehicles found.'}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-3 border-t border-slate-200 p-5 text-sm">
+              <span>
+                {vehicles.length} vehicles returned · Offset {offset}
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  disabled={!offset}
+                  onClick={() => navigate(limit, Math.max(0, offset - limit))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={vehicles.length !== query.data?.limit}
+                  onClick={() => navigate(limit, offset + limit)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
       </Card>
     </>
   )

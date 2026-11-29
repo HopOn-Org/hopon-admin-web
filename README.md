@@ -33,7 +33,7 @@ Playwright uses installed Google Chrome. It starts a local Vite server or reuses
 | `/passengers/:id`         | Profile, sample trips, suspend/reactivate with a reason                                                |
 | `/drivers`                | Live applications, server status filter, page search, limit/offset pagination                          |
 | `/drivers/:id`            | Live application, authenticated document preview/download, document/vehicle/driver reviews, suspension |
-| `/vehicles`               | Vehicle type cards, search, filters, sorting, pagination, driver links, CSV export                     |
+| `/vehicles`               | Live vehicles, page search/filters, server pagination, driver profiles, page CSV export                |
 | `/live-map`               | Illustrated Colombo map, clickable markers, zoom, availability/type/area filters, driver focus         |
 | `/rides` and `/rides/:id` | Searchable journeys, filters, people, route illustration, timeline, fare details                       |
 | `/payments`               | Cash/card transactions, search, filters, transaction details, CSV export                               |
@@ -98,3 +98,5 @@ Both ADMIN and SUPER_ADMIN can list and review driver applications. Requests ref
 Approve identity and driving-license documents, approve vehicle registration and insurance documents, approve a vehicle, then approve the driver. Rejection and suspension require a reason. Every successful review replaces the displayed application with the service response; incomplete-application conflicts refresh the application. Ride eligibility is displayed from the service response. Driver reviews are recorded by the service, not the local demo audit log.
 
 `tests/drivers.spec.ts` checks both roles, authenticated image retrieval, document/vehicle/driver approval, suspension, and conflict handling using mocked service responses. No live driver records are modified by these tests.
+
+Vehicles use authenticated GET /api/v1/admin/vehicles with limit/offset pagination through the Identity Service proxy. ADMIN and SUPER_ADMIN can view the page. Search, category/verification filters, and CSV export apply to the loaded page. tests/vehicles.spec.ts covers both roles, pagination, and forbidden/retry states with mocked APIs.

@@ -4,6 +4,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/identity-api/api/v1/admin/vehicles",
+      "destination": "https://hopon-identity-service-183823945736.asia-south1.run.app/api/v1/admin/vehicles"
+    },
+    {
       "source": "/identity-api/api/v1/admin/drivers",
       "destination": "https://hopon-identity-service-183823945736.asia-south1.run.app/api/v1/admin/drivers"
     },
@@ -117,6 +121,19 @@
     },
     {
       "source": "/identity-api/api/v1/admin/drivers/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "Vercel-CDN-Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/identity-api/api/v1/admin/vehicles",
       "headers": [
         {
           "key": "Cache-Control",
