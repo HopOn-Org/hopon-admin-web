@@ -76,7 +76,7 @@ for (const role of ['ADMIN', 'SUPER_ADMIN'])
         return route.fulfill({ json: app })
       }
       if (url.pathname.endsWith('/drivers')) {
-        expect(url.searchParams.get('status')).toBe('PENDING')
+        expect(url.searchParams.get('status')).toBeNull()
         return route.fulfill({
           json: { drivers: [app.driver], limit: 20, offset: 0 },
         })

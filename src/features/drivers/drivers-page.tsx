@@ -40,7 +40,7 @@ export function DriversPage() {
   const { user } = useAuthentication()
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState('')
-  const rawStatus = (params.get('status') || 'PENDING').toUpperCase()
+  const rawStatus = (params.get('status') || 'ALL').toUpperCase()
   const status = [
     'ALL',
     'PENDING',
@@ -49,7 +49,7 @@ export function DriversPage() {
     'SUSPENDED',
   ].includes(rawStatus)
     ? rawStatus
-    : 'PENDING'
+    : 'ALL'
   const limit = params.get('limit') === '50' ? 50 : 20
   const rawOffset = Number(params.get('offset') || 0)
   const offset =
