@@ -1,6 +1,6 @@
 # HopOn Admin Web
 
-A responsive frontend operations workspace built with React, TypeScript, Vite, and Tailwind CSS. Fleet and business records are fictional sample data. Administrator sign-in uses Keycloak, and the signed-in profile is loaded from the Identity Service. Map services, payment services, and fleet management APIs are not connected.
+A responsive frontend operations workspace built with React, TypeScript, Vite, and Tailwind CSS. Driver applications, administrator accounts, and vehicle types use the Identity Service. Other fleet and business screens use fictional sample data. Administrator sign-in uses Keycloak, and the signed-in profile is loaded from the Identity Service. Map and payment services are not connected.
 
 ## Run locally
 
@@ -26,29 +26,29 @@ Playwright uses installed Google Chrome. It starts a local Vite server or reuses
 
 ## Included screens
 
-| Route                     | Functionality                                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------------------------ |
-| `/dashboard`              | Summary cards, illustrative ride/revenue trends, fleet map, recent rides, applications, activity |
-| `/passengers`             | Search, status/verification filters, sorting, pagination, CSV export                             |
-| `/passengers/:id`         | Profile, sample trips, suspend/reactivate with a reason                                          |
-| `/drivers`                | Search, verification tabs, vehicle/account filters, sorting, pagination, CSV export              |
-| `/drivers/:id`            | Profile, vehicle, sample document preview, gated approval, rejection, suspend/reactivate         |
-| `/vehicles`               | Vehicle type cards, search, filters, sorting, pagination, driver links, CSV export               |
-| `/live-map`               | Illustrated Colombo map, clickable markers, zoom, availability/type/area filters, driver focus   |
-| `/rides` and `/rides/:id` | Searchable journeys, filters, people, route illustration, timeline, fare details                 |
-| `/payments`               | Cash/card transactions, search, filters, transaction details, CSV export                         |
-| `/reports`                | Date-based revenue/ride charts, vehicle/payment breakdowns, CSV report                           |
-| `/audit-logs`             | Action history, search, category filters, detail dialogs, CSV export                             |
-| `/notifications`          | Read/unread notifications and links to related screens                                           |
-| `/settings`               | Read-only Identity Service profile, session claims, preferences, reset demo data                 |
+| Route                     | Functionality                                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `/dashboard`              | Summary cards, illustrative ride/revenue trends, fleet map, recent rides, applications, activity       |
+| `/passengers`             | Search, status/verification filters, sorting, pagination, CSV export                                   |
+| `/passengers/:id`         | Profile, sample trips, suspend/reactivate with a reason                                                |
+| `/drivers`                | Live applications, server status filter, page search, limit/offset pagination                          |
+| `/drivers/:id`            | Live application, authenticated document preview/download, document/vehicle/driver reviews, suspension |
+| `/vehicles`               | Vehicle type cards, search, filters, sorting, pagination, driver links, CSV export                     |
+| `/live-map`               | Illustrated Colombo map, clickable markers, zoom, availability/type/area filters, driver focus         |
+| `/rides` and `/rides/:id` | Searchable journeys, filters, people, route illustration, timeline, fare details                       |
+| `/payments`               | Cash/card transactions, search, filters, transaction details, CSV export                               |
+| `/reports`                | Date-based revenue/ride charts, vehicle/payment breakdowns, CSV report                                 |
+| `/audit-logs`             | Action history, search, category filters, detail dialogs, CSV export                                   |
+| `/notifications`          | Read/unread notifications and links to related screens                                                 |
+| `/settings`               | Read-only Identity Service profile, session claims, preferences, reset demo data                       |
 
 The app requires Keycloak sign-in and an ADMIN or SUPER_ADMIN realm role before rendering the workspace. Read [Keycloak setup](keycloak/SETUP.md) to configure the public SPA client, allowed redirect/origin settings, and administrator MFA. The default auth server is https://hopon-auth.duckdns.org (realm hopon, client hopon-admin-web).
 
 ## Local behavior
 
 - Zustand persists sample records and preferences under `hopon-admin-demo` in browser local storage.
-- Driver approval requires reviewing four sample documents. Verification decisions and account changes create local audit entries.
-- Suspension removes a driver from the simulated map. Reactivation restores the account; the driver stays offline.
+- Passenger account changes create local demo audit entries. Driver reviews use the Identity Service.
+- The simulated map uses sample drivers and does not reflect live driver review decisions.
 - Restore original records through **Settings → Reset demo**, including preferences, notifications, and audit entries.
 - Map and route illustrations are local SVGs. They do not use Google Maps or require an API key.
 - Dashboard historical trends and comparisons are illustrative. Reports and table totals use sample ride records. Reporting dates are fixed to November 24–26, 2026. Audit timestamps use the current action time and display in Asia/Colombo.
@@ -90,3 +90,11 @@ Both admitted frontend roles can navigate to the page; the Identity Service inde
 Add/edit dialogs validate required fields and uppercase codes, retain input after errors, and prevent repeated submissions while saving. Saved data updates the list and triggers a server refresh. Search applies to the returned list. No deletion or local demo fallback is provided. The backend independently enforces authorization.
 
 Vite's existing proxy handles development requests. Redeploy Vercel to enable the new collection/item rewrites in `vercel.json`. The upstream remains `https://hopon-identity-service-183823945736.asia-south1.run.app`. Browser workflow tests mock the server; they do not create real vehicle types.
+
+## Driver application review
+
+Both ADMIN and SUPER_ADMIN can list and review driver applications. Requests refresh the current Keycloak access token and send it in the Authorization header. `/identity-api/api/v1/admin/drivers` proxies to `https://hopon-identity-service-183823945736.asia-south1.run.app/api/v1/admin/drivers` in Vite and Vercel, including nested document-content and review routes. Redeploy to Vercel to apply these proxy routes.
+
+Approve identity and driving-license documents, approve vehicle registration and insurance documents, approve a vehicle, then approve the driver. Rejection and suspension require a reason. Every successful review replaces the displayed application with the service response; incomplete-application conflicts refresh the application. Ride eligibility is displayed from the service response. Driver reviews are recorded by the service, not the local demo audit log.
+
+`tests/drivers.spec.ts` checks both roles, authenticated image retrieval, document/vehicle/driver approval, suspension, and conflict handling using mocked service responses. No live driver records are modified by these tests.

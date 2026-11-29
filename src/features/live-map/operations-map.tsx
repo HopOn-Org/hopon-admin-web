@@ -245,10 +245,7 @@ export function OperationsMap({
           </div>
           <div className="mt-3 flex items-center justify-between">
             <Badge>{selectedDriver.availability}</Badge>
-            <Link
-              className="text-sm font-medium text-brand-700"
-              to={`/drivers/${selectedDriver.id}`}
-            >
+            <Link className="text-sm font-medium text-brand-700" to="/drivers">
               View profile
             </Link>
           </div>

@@ -61,7 +61,7 @@ export function VehiclesPage() {
       header: 'Registered driver',
       cell: ({ row }) => (
         <Link
-          to={`/drivers/${row.original.id}`}
+          to="/drivers"
           className="flex items-center gap-2 hover:text-brand-700"
         >
           <Avatar name={row.original.name} size="sm" index={row.index} />
@@ -82,7 +82,7 @@ export function VehiclesPage() {
         <Button asChild variant="ghost" size="icon">
           <Link
             aria-label={`View vehicle for ${row.original.name}`}
-            to={`/drivers/${row.original.id}`}
+            to="/drivers"
           >
             <ArrowUpRight size={16} />
           </Link>

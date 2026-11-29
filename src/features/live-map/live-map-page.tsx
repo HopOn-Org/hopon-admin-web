@@ -185,7 +185,7 @@ export function LiveMapPage() {
                     {driver.rating}
                   </span>
                   <Link
-                    to={`/drivers/${driver.id}`}
+                    to="/drivers"
                     className="text-xs font-medium text-brand-700"
                   >
                     Profile

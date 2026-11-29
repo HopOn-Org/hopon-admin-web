@@ -76,8 +76,7 @@ export function AdminLayout() {
   const [search, setSearch] = useState('')
   const location = useLocation()
   const navigate = useNavigate()
-  const { drivers, passengers, notifications, markRead, settings } = useStore()
-  const pending = drivers.filter((d) => d.verification === 'Pending').length
+  const { passengers, notifications, markRead, settings } = useStore()
   const unread = notifications.filter((n) => !n.read).length
   const notificationRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -112,12 +111,6 @@ export function AdminLayout() {
   ].find((item) => location.pathname.startsWith(item.path))
   const searchResults = search.trim()
     ? [
-        ...drivers.map((d) => ({
-          label: d.name,
-          type: 'Driver',
-          path: `/drivers/${d.id}`,
-          id: d.id,
-        })),
         ...passengers.map((p) => ({
           label: p.name,
           type: 'Passenger',
@@ -174,11 +167,6 @@ export function AdminLayout() {
                   >
                     <item.icon size={18} strokeWidth={1.7} />
                     <span className="flex-1">{item.label}</span>
-                    {item.path === '/drivers' && pending > 0 && (
-                      <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">
-                        {pending}
-                      </span>
-                    )}
                     {item.path === '/live-map' && (
                       <span className="size-1.5 rounded-full bg-green-600" />
                     )}
@@ -414,18 +402,18 @@ export function AdminLayout() {
       >
         <div className="space-y-5 text-sm leading-6 text-slate-600">
           <p>
-            Browse passengers and drivers, review sample driver documents,
+            Browse passengers and drivers, review driver applications,
             monitor simulated driver positions, and inspect rides and payments.
           </p>
           <p>
-            Search, filters, CSV exports, account actions, and settings work
-            locally. Changes are saved in this browser. You can restore the
+            Driver reviews are saved by the Identity Service. Sample ride and
+            passenger records and preferences stay in this browser. Restore
             sample data from Settings.
           </p>
           <div className="rounded-lg bg-brand-50 p-4 text-brand-900">
-            Sign-in is managed by Keycloak. Fleet and business data remain local
-            samples; Google Maps, payment providers, and backend APIs are not
-            connected.
+            Sign-in is managed by Keycloak. Driver applications, admin users, and
+            vehicle types use the Identity Service. Maps, rides, and payments
+            use sample data.
           </div>
           <p className="text-sm">
             Tip: press Ctrl / ⌘ + K to search the workspace.

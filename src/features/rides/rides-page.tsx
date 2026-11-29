@@ -90,10 +90,7 @@ export function RidesPage() {
       accessorKey: 'driverId',
       header: 'Driver',
       cell: ({ row }) => (
-        <Link
-          className="hover:text-brand-700"
-          to={`/drivers/${row.original.driverId}`}
-        >
+        <Link className="hover:text-brand-700" to="/drivers">
           {row.original.status === 'Requested'
             ? 'Awaiting assignment'
             : drivers.find((d) => d.id === row.original.driverId)?.name}
@@ -438,10 +435,7 @@ export function RideDetailPage() {
                 <ArrowUpRight size={15} className="text-slate-400" />
               </Link>
               {ride.status !== 'Requested' ? (
-                <Link
-                  to={`/drivers/${driver.id}`}
-                  className="mt-4 flex items-center gap-3"
-                >
+                <Link to="/drivers" className="mt-4 flex items-center gap-3">
                   <Avatar name={driver.name} index={2} />
                   <div className="flex-1">
                     <p className="text-sm text-slate-400">Driver</p>

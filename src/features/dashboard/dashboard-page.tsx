@@ -40,7 +40,6 @@ export function DashboardPage() {
   const notify = useUI((s) => s.notify)
   const [period, setPeriod] = useState('This week')
   const [chartMetric, setChartMetric] = useState('rides')
-  const pending = drivers.filter((d) => d.verification === 'Pending')
   const online = drivers.filter(
     (d) =>
       d.availability !== 'Offline' &&
@@ -140,7 +139,7 @@ export function DashboardPage() {
           </div>
           <p className="text-sm text-amber-900">
             <strong className="font-semibold">
-              {pending.length} driver applications need your attention.
+              Review submitted driver applications.
             </strong>
             <span className="ml-1.5 hidden text-amber-800/75 md:inline">
               Help new drivers get on the road.
@@ -403,42 +402,14 @@ export function DashboardPage() {
         </Card>
         <Card>
           <CardHeading
-            title="Pending approvals"
-            description="A few checks. A new journey."
-            action={
-              <span className="rounded-md bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">
-                {pending.length} pending
-              </span>
-            }
+            title="Driver applications"
+            description="Review documents and vehicle eligibility."
           />
-          <div className="px-5">
-            {pending.slice(0, 3).map((driver, i) => (
-              <Link
-                key={driver.id}
-                to={`/drivers/${driver.id}`}
-                className="flex items-center gap-3 border-b border-slate-100 py-4 last:border-0"
-              >
-                <Avatar name={driver.name} index={i + 1} />
-                <div className="flex-1">
-                  <p className="text-sm font-semibold">{driver.name}</p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {driver.vehicleType} · {driver.area}
-                  </p>
-                </div>
-                <span className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600">
-                  Review
-                </span>
+          <div className="p-5">
+            <Button asChild variant="outline">
+              <Link to="/drivers?status=PENDING">
+                View pending applications
               </Link>
-            ))}
-            {!pending.length && (
-              <p className="py-10 text-center text-sm text-brand-700">
-                All caught up. No pending applications.
-              </p>
-            )}
-          </div>
-          <div className="px-5 pt-2 pb-4">
-            <Button asChild variant="outline" className="w-full text-sm">
-              <Link to="/drivers?status=Pending">View all applications</Link>
             </Button>
           </div>
         </Card>

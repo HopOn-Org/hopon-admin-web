@@ -77,39 +77,6 @@ test('passenger search, pagination, confirmation and audit persistence', async (
   )
 })
 
-test('driver approval requires reviewing every document and records a decision', async ({
-  page,
-}) => {
-  await page.goto('/drivers/DR-1042')
-  const approve = page.getByRole('button', {
-    name: 'Approve driver',
-    exact: true,
-  })
-  await expect(approve).toBeDisabled()
-  for (let index = 0; index < 4; index++) {
-    await page
-      .getByRole('button', { name: 'Review', exact: true })
-      .nth(index)
-      .click()
-    await expect(page.getByRole('dialog')).toContainText('SAMPLE ONLY')
-    await page.getByRole('button', { name: 'Mark as reviewed' }).click()
-  }
-  await expect(approve).toBeEnabled()
-  await approve.click()
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Approve driver', exact: true })
-    .click()
-  await expect(page.getByText('Approved', { exact: true })).toBeVisible()
-  await page.goto('/drivers?status=Pending')
-  await expect(page.locator('tbody')).not.toContainText('Nimal Fernando')
-  await page.goto('/audit-logs')
-  await expect(page.locator('tbody tr').first()).toContainText(
-    'Driver approved',
-  )
-  await expect(page.locator('tbody tr').first()).toContainText('Nimal Fernando')
-})
-
 test('map filters, transaction details and CSV exports work locally', async ({
   page,
 }) => {

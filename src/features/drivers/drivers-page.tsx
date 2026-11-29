@@ -1,582 +1,572 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import {
-  ArrowUpRight,
-  Star,
-  CarFront,
-  FileText,
-  CheckCircle2,
-  ShieldCheck,
-  XCircle,
-  UserX,
-  UserCheck,
-  Eye,
-  MapPin,
-  Clock3,
-} from 'lucide-react'
-import type { ColumnDef } from '@tanstack/react-table'
-import type { Driver } from '../../types'
-import { useStore, useUI } from '../../lib/store'
-import { formatDate } from '../../lib/utils'
-import {
-  Avatar,
-  BackLink,
-  Badge,
-  Card,
-  CardHeading,
-  ConfirmAction,
-  DetailItem,
-  EmptyState,
-  ExportButton,
-  PageHeading,
-  SearchInput,
-} from '../../components/shared/common'
-import { DataTable } from '../../components/shared/data-table'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAuthentication } from '../auth/authentication-gate'
+import { Badge, Card, PageHeading } from '../../components/shared/common'
 import { Button } from '../../components/ui/button'
-import { Dialog } from '../../components/ui/dialog'
+import {
+  DriverApiError,
+  getDriverApplication,
+  listDrivers,
+  reviewDriverApplication,
+  type DriverDocument,
+  type ReviewTarget,
+} from './api'
+import {
+  dateLabel,
+  documentLabel,
+  DocumentViewer,
+  ReviewDialog,
+  ReviewMetadata,
+  statusLabel,
+  type DocumentSelection,
+  type ReviewAction,
+} from './review-components'
 
+function Failure({ error, retry }: { error: Error; retry: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="rounded-xl border border-red-200 bg-red-50 p-5"
+    >
+      <p className="mb-3 text-sm text-red-700">{error.message}</p>
+      <Button variant="outline" onClick={retry}>
+        Try again
+      </Button>
+    </div>
+  )
+}
 export function DriversPage() {
-  const drivers = useStore((s) => s.drivers)
+  const { user } = useAuthentication()
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState('')
-  const [vehicle, setVehicle] = useState('All')
-  const [account, setAccount] = useState('All')
-  const status = params.get('status') || 'All'
-  const filtered = drivers.filter(
-    (d) =>
-      `${d.name} ${d.id} ${d.phone} ${d.plate}`
+  const rawStatus = (params.get('status') || 'PENDING').toUpperCase()
+  const status = [
+    'ALL',
+    'PENDING',
+    'APPROVED',
+    'REJECTED',
+    'SUSPENDED',
+  ].includes(rawStatus)
+    ? rawStatus
+    : 'PENDING'
+  const limit = params.get('limit') === '50' ? 50 : 20
+  const rawOffset = Number(params.get('offset') || 0)
+  const offset =
+    Number.isSafeInteger(rawOffset) && rawOffset >= 0 ? rawOffset : 0
+  const query = useQuery({
+    queryKey: ['drivers', user?.subject, status, limit, offset],
+    queryFn: ({ signal }) => listDrivers(status, limit, offset, signal),
+    retry: false,
+  })
+  const navigate = (
+    nextStatus: string,
+    nextLimit: number,
+    nextOffset: number,
+  ) => {
+    setSearch('')
+    setParams({
+      status: nextStatus,
+      limit: String(nextLimit),
+      offset: String(nextOffset),
+    })
+  }
+  const rows =
+    query.data?.drivers.filter((driver) =>
+      `${driver.id} ${driver.user_id || ''} ${driver.license_number || ''}`
         .toLowerCase()
-        .includes(search.toLowerCase()) &&
-      (status === 'All' || d.verification === status) &&
-      (vehicle === 'All' || d.vehicleType === vehicle) &&
-      (account === 'All' || d.status === account),
-  )
-  const columns: ColumnDef<Driver, unknown>[] = [
-    {
-      accessorKey: 'name',
-      header: 'Driver',
-      cell: ({ row }) => (
-        <Link
-          to={`/drivers/${row.original.id}`}
-          className="flex items-center gap-3"
-        >
-          <Avatar name={row.original.name} index={row.index + 2} />
-          <span className="font-medium hover:text-brand-700">
-            {row.original.name}
-            <span className="mt-1 block text-sm font-normal text-slate-400">
-              {row.original.id} · {row.original.phone}
-            </span>
-          </span>
-        </Link>
-      ),
-    },
-    {
-      accessorKey: 'vehicle',
-      header: 'Vehicle',
-      cell: ({ row }) => (
-        <div className="flex items-center gap-2">
-          <CarFront size={17} className="text-slate-400" />
-          <div>
-            {row.original.vehicle}
-            <p className="mt-1 text-sm text-slate-400">{row.original.plate}</p>
-          </div>
-        </div>
-      ),
-    },
-    {
-      accessorKey: 'verification',
-      header: 'Verification',
-      cell: ({ row }) => <Badge>{row.original.verification}</Badge>,
-    },
-    {
-      accessorKey: 'status',
-      header: 'Account',
-      cell: ({ row }) => <Badge>{row.original.status}</Badge>,
-    },
-    {
-      accessorKey: 'availability',
-      header: 'Availability',
-      cell: ({ row }) => <Badge>{row.original.availability}</Badge>,
-    },
-    {
-      accessorKey: 'rating',
-      header: 'Rating',
-      cell: ({ row }) => (
-        <span className="flex items-center gap-1">
-          <Star size={12} className="fill-amber-400 text-amber-400" />
-          {row.original.rating}
-        </span>
-      ),
-    },
-    {
-      id: 'actions',
-      header: '',
-      cell: ({ row }) => (
-        <Button
-          asChild
-          variant={
-            row.original.verification === 'Pending' ? 'outline' : 'ghost'
-          }
-          size="sm"
-        >
-          <Link to={`/drivers/${row.original.id}`}>
-            {row.original.verification === 'Pending' ? (
-              'Review'
-            ) : (
-              <ArrowUpRight size={16} />
-            )}
-            <span className="sr-only"> {row.original.name}</span>
-          </Link>
-        </Button>
-      ),
-    },
-  ]
+        .includes(search.toLowerCase()),
+    ) || []
   return (
     <>
       <PageHeading
         title="Drivers"
-        description="Manage your fleet community and keep great journeys moving."
+        description="Review driver applications, documents, vehicles, and ride eligibility."
         actions={
-          <ExportButton
-            filename="hopon-drivers.csv"
-            rows={filtered.map((d) => ({
-              ID: d.id,
-              Name: d.name,
-              Phone: d.phone,
-              Verification: d.verification,
-              Account: d.status,
-              Availability: d.availability,
-              Vehicle: d.vehicle,
-              Plate: d.plate,
-            }))}
-          />
+          <Button
+            variant="outline"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            Refresh
+          </Button>
         }
       />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          {
-            label: 'Registered drivers',
-            value: drivers.length,
-            icon: CarFront,
-            color: 'bg-blue-50 text-blue-600',
-          },
-          {
-            label: 'Approved drivers',
-            value: drivers.filter((d) => d.verification === 'Approved').length,
-            icon: CheckCircle2,
-            color: 'bg-brand-50 text-brand-700',
-          },
-          {
-            label: 'Pending verification',
-            value: drivers.filter((d) => d.verification === 'Pending').length,
-            icon: Clock3,
-            color: 'bg-amber-50 text-amber-600',
-          },
-          {
-            label: 'Online now',
-            value: drivers.filter(
-              (d) =>
-                d.availability !== 'Offline' &&
-                d.status === 'Active' &&
-                d.verification === 'Approved',
-            ).length,
-            icon: MapPin,
-            color: 'bg-violet-50 text-violet-600',
-          },
-        ].map((s) => (
-          <Card key={s.label} className="flex items-center gap-3 p-5">
-            <span className={`rounded-lg p-2.5 ${s.color}`}>
-              <s.icon size={20} />
-            </span>
-            <div>
-              <p className="text-sm text-slate-500">{s.label}</p>
-              <p className="mt-1 text-2xl font-semibold">{s.value}</p>
-            </div>
-          </Card>
-        ))}
-      </div>
       <Card>
-        <div className="flex overflow-x-auto border-b border-slate-200 px-5">
-          {['All', 'Pending', 'Approved', 'Rejected'].map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setParams(tab === 'All' ? {} : { status: tab })}
-              className={`mr-6 flex shrink-0 items-center gap-2 border-b-2 py-4 text-sm ${status === tab ? 'border-brand-700 font-semibold text-brand-700' : 'border-transparent text-slate-500'}`}
+        <div className="flex flex-wrap gap-4 border-b border-slate-200 p-5">
+          <label className="text-sm">
+            Review status
+            <select
+              aria-label="Review status"
+              className="input mt-2"
+              value={status}
+              onChange={(e) => navigate(e.target.value, limit, 0)}
             >
-              {tab === 'All' ? 'All drivers' : tab}
-              <span
-                className={`rounded-md px-1.5 py-0.5 text-xs ${status === tab ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-500'}`}
-              >
-                {
-                  drivers.filter((d) => tab === 'All' || d.verification === tab)
-                    .length
-                }
-              </span>
-            </button>
-          ))}
+              {['PENDING', 'APPROVED', 'REJECTED', 'SUSPENDED', 'ALL'].map(
+                (value) => (
+                  <option key={value} value={value}>
+                    {statusLabel(value)}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+          <label className="text-sm">
+            Search this page
+            <input
+              className="input mt-2"
+              placeholder="Driver ID, user ID or license"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
+          <label className="text-sm">
+            Page size
+            <select
+              className="input mt-2"
+              value={limit}
+              onChange={(e) => navigate(status, Number(e.target.value), 0)}
+            >
+              <option value="20">20</option>
+              <option value="50">50</option>
+            </select>
+          </label>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <SearchInput
-            value={search}
-            onChange={setSearch}
-            placeholder="Search drivers, plate, or ID..."
-          />
-          <div className="flex gap-2">
-            <select
-              className="select"
-              aria-label="Driver account status"
-              value={account}
-              onChange={(e) => setAccount(e.target.value)}
-            >
-              <option value="All">All accounts</option>
-              <option>Active</option>
-              <option>Suspended</option>
-            </select>
-            <select
-              className="select"
-              aria-label="Vehicle type"
-              value={vehicle}
-              onChange={(e) => setVehicle(e.target.value)}
-            >
-              <option value="All">All vehicles</option>
-              <option>Car</option>
-              <option>Tuk</option>
-              <option>Bike</option>
-            </select>
+        {query.isPending ? (
+          <p role="status" className="p-8">
+            Loading drivers...
+          </p>
+        ) : query.error ? (
+          <div className="p-5">
+            <Failure error={query.error} retry={() => void query.refetch()} />
           </div>
-        </div>
-        <DataTable
-          key={`${search}-${status}-${vehicle}-${account}`}
-          data={filtered}
-          columns={columns}
-          noun="drivers"
-        />
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 text-slate-500">
+                  <tr>
+                    {[
+                      'Driver ID',
+                      'License',
+                      'Status',
+                      'License expiry',
+                      'Submitted',
+                      'Application',
+                    ].map((label) => (
+                      <th className="px-5 py-4 font-medium" key={label}>
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((driver) => (
+                    <tr key={driver.id} className="border-t border-slate-100">
+                      <td className="max-w-64 break-all px-5 py-4">
+                        {driver.id}
+                        {driver.user_id && (
+                          <p className="mt-1 text-xs text-slate-500">
+                            User: {driver.user_id}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-5 py-4">
+                        {driver.license_number || 'Not provided'}
+                      </td>
+                      <td className="px-5 py-4">
+                        <Badge>{statusLabel(driver.verification_status)}</Badge>
+                      </td>
+                      <td className="px-5 py-4">
+                        {dateLabel(driver.license_expiry)}
+                      </td>
+                      <td className="px-5 py-4">
+                        {dateLabel(driver.submitted_at)}
+                      </td>
+                      <td className="px-5 py-4">
+                        <Link
+                          className="font-medium text-brand-600"
+                          to={`/drivers/${encodeURIComponent(driver.id)}`}
+                        >
+                          Review application
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!rows.length && (
+                <p className="p-10 text-center text-sm text-slate-500">
+                  {search
+                    ? 'No matching drivers on this page.'
+                    : 'No driver applications found.'}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-3 border-t border-slate-200 p-5 text-sm">
+              <span>
+                {query.data?.drivers.length || 0} applications returned · Offset{' '}
+                {offset}
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  disabled={!offset}
+                  onClick={() =>
+                    navigate(status, limit, Math.max(0, offset - limit))
+                  }
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={query.data?.drivers.length !== limit}
+                  onClick={() => navigate(status, limit, offset + limit)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
       </Card>
     </>
   )
 }
-
-const documentNames = [
-  'National identity card',
-  'Driving license',
-  'Vehicle registration',
-  'Insurance certificate',
-]
-export function DriverDetailPage() {
-  const { id } = useParams()
-  const { drivers, rides, verifyDriver, updateAccount, audit } = useStore()
-  const notify = useUI((s) => s.notify)
-  const [action, setAction] = useState<'approve' | 'reject' | 'suspend' | null>(
-    null,
+const requiredApproved = (documents: DriverDocument[], required: string[]) =>
+  required.every((type) =>
+    documents.some(
+      (doc) =>
+        doc.document_type === type && doc.verification_status === 'APPROVED',
+    ),
   )
-  const [document, setDocument] = useState<string | null>(null)
-  const [reviews, setReviews] = useState<Record<string, string[]>>({})
-  const reviewed = reviews[id || ''] || []
-  const driver = drivers.find((d) => d.id === id)
-  if (!driver)
-    return (
-      <EmptyState
-        title="Driver not found"
-        description="This driver does not exist in the sample data."
-        action={
-          <Button asChild>
-            <Link to="/drivers">Back to drivers</Link>
-          </Button>
-        }
-      />
+export function DriverDetailPage() {
+  const { id = '' } = useParams()
+  const { user } = useAuthentication()
+  const client = useQueryClient()
+  const key = ['driver-application', user?.subject, id]
+  const query = useQuery({
+    queryKey: key,
+    queryFn: ({ signal }) => getDriverApplication(id, signal),
+    retry: false,
+  })
+  const [action, setAction] = useState<ReviewAction | null>(null)
+  const [selection, setSelection] = useState<DocumentSelection | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const inFlight = useRef(false)
+  function open(
+    target: ReviewTarget,
+    title: string,
+    status: ReviewAction['status'],
+  ) {
+    setError(null)
+    setAction({ target, title, status })
+  }
+  async function submit(reason: string) {
+    if (!action || inFlight.current) return
+    inFlight.current = true
+    setBusy(true)
+    setError(null)
+    try {
+      const updated = await reviewDriverApplication(
+        id,
+        action.target,
+        action.status,
+        reason,
+      )
+      client.setQueryData(key, updated)
+      void client.invalidateQueries({ queryKey: ['drivers', user?.subject] })
+      setAction(null)
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : 'Unable to save this review.',
+      )
+      if (cause instanceof DriverApiError && cause.status === 409)
+        void query.refetch()
+    } finally {
+      inFlight.current = false
+      setBusy(false)
+    }
+  }
+  function documents(items: DriverDocument[], vehicleId?: string) {
+    return items.length ? (
+      items.map((doc) => {
+        const target: DocumentSelection['target'] = vehicleId
+          ? { kind: 'vehicle-document', vehicleId, documentId: doc.id }
+          : { kind: 'driver-document', documentId: doc.id }
+        return (
+          <div key={doc.id} className="border-t border-slate-100 py-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="font-medium">
+                  {documentLabel(doc.document_type)}
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Expires: {dateLabel(doc.expires_at)}
+                </p>
+                <ReviewMetadata item={doc} />
+              </div>
+              <Badge>{statusLabel(doc.verification_status)}</Badge>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setSelection({ document: doc, target })}
+              >
+                View document
+              </Button>
+              <Button
+                disabled={busy || doc.verification_status === 'APPROVED'}
+                onClick={() =>
+                  open(target, documentLabel(doc.document_type), 'APPROVED')
+                }
+              >
+                Approve document
+              </Button>
+              <Button
+                variant="outline"
+                disabled={busy || doc.verification_status === 'REJECTED'}
+                onClick={() =>
+                  open(target, documentLabel(doc.document_type), 'REJECTED')
+                }
+              >
+                Reject document
+              </Button>
+            </div>
+          </div>
+        )
+      })
+    ) : (
+      <p className="py-5 text-sm text-slate-500">No documents submitted.</p>
     )
-  const suspended = driver.status === 'Suspended'
-  const driverAudit = audit.filter((a) => a.target === driver.name)
+  }
+  const app = query.data
   return (
     <>
-      <BackLink to="/drivers">Drivers</BackLink>
+      <Link to="/drivers" className="mb-5 inline-block text-sm text-brand-600">
+        ← Back to drivers
+      </Link>
       <PageHeading
         title="Driver profile"
-        description={`Driver details, documents, and verification · ${driver.id}`}
+        description="Review the application and approve each required document before approving vehicles and the driver."
         actions={
-          <Button variant="outline" onClick={() => setAction('suspend')}>
-            {suspended ? <UserCheck size={16} /> : <UserX size={16} />}
-            {suspended ? 'Reactivate account' : 'Suspend account'}
+          <Button
+            variant="outline"
+            disabled={query.isFetching || busy}
+            onClick={() => void query.refetch()}
+          >
+            Refresh
           </Button>
         }
       />
-      <div className="grid items-start gap-6 lg:grid-cols-[310px_1fr]">
-        <Card className="p-6">
-          <div className="flex flex-col items-center border-b border-slate-100 pb-6">
-            <Avatar name={driver.name} size="lg" index={2} />
-            <h2 className="mt-4 text-lg font-semibold">{driver.name}</h2>
-            <p className="mt-1 text-sm text-slate-400">{driver.id}</p>
-            <div className="mt-3 flex gap-2">
-              <Badge>{driver.verification}</Badge>
-              <Badge>{driver.status}</Badge>
-            </div>
-            <p className="mt-4 flex items-center gap-1 text-sm">
-              <Star size={14} className="fill-amber-400 text-amber-400" />
-              {driver.rating}
-              <span className="ml-1 text-sm text-slate-400">
-                · {driver.trips} lifetime trips
-              </span>
-            </p>
-          </div>
-          <dl className="mt-3">
-            <DetailItem label="Email">{driver.email}</DetailItem>
-            <DetailItem label="Phone">{driver.phone}</DetailItem>
-            <DetailItem label="Service area">{driver.area}</DetailItem>
-            <DetailItem label="Availability">
-              <Badge>{driver.availability}</Badge>
-            </DetailItem>
-            <DetailItem label="Joined">{formatDate(driver.joined)}</DetailItem>
-          </dl>
-          {driver.availability !== 'Offline' && (
-            <Button asChild variant="outline" className="mt-4 w-full">
-              <Link to={`/live-map?driver=${driver.id}`}>
-                <MapPin size={15} />
-                Locate on map
-              </Link>
-            </Button>
-          )}
-        </Card>
-        <div className="space-y-6">
-          {driver.verification === 'Pending' && (
-            <Card className="border-amber-200 bg-amber-50/60 p-5">
-              <div className="flex gap-3">
-                <span className="rounded-lg bg-amber-100 p-2 text-amber-700">
-                  <ShieldCheck size={21} />
-                </span>
+      {query.isPending ? (
+        <p role="status">Loading driver application...</p>
+      ) : query.error ? (
+        <Failure error={query.error} retry={() => void query.refetch()} />
+      ) : (
+        app && (
+          <div className="space-y-6">
+            <Card className="p-5">
+              <div className="flex flex-wrap justify-between gap-3">
                 <div>
-                  <h2 className="text-sm font-semibold text-amber-950">
-                    Ready for verification
+                  <h2 className="text-xl font-semibold">
+                    {[app.user.first_name, app.user.last_name]
+                      .filter(Boolean)
+                      .join(' ') || 'Driver application'}
                   </h2>
-                  <p className="mt-1 text-sm leading-5 text-amber-800">
-                    Review all four submitted documents before approving this
-                    driver.
+                  <p className="mt-1 text-sm text-slate-500">
+                    {app.user.email || 'Email not provided'}
                   </p>
+                  {app.user.phone_number && (
+                    <p className="text-sm text-slate-500">
+                      {app.user.phone_number}
+                    </p>
+                  )}
                 </div>
+                <Badge>{statusLabel(app.driver.verification_status)}</Badge>
               </div>
-              <div className="mt-5 flex flex-wrap items-center gap-2">
+              <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
+                {Object.entries({
+                  'Driver ID': app.driver.id,
+                  'User ID': app.user.id,
+                  'License number': app.driver.license_number || 'Not provided',
+                  'License expiry': dateLabel(app.driver.license_expiry),
+                  Submitted: dateLabel(app.driver.submitted_at),
+                  'Onboarding status': app.onboarding_status
+                    ? statusLabel(app.onboarding_status)
+                    : 'Not provided',
+                }).map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-slate-500">{label}</dt>
+                    <dd className="mt-1 break-all">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <ReviewMetadata item={app.driver} />
+              <div className="mt-5 flex flex-wrap gap-2">
                 <Button
-                  onClick={() => setAction('approve')}
-                  disabled={reviewed.length < 4}
+                  disabled={
+                    busy ||
+                    app.driver.verification_status === 'APPROVED' ||
+                    !requiredApproved(app.documents, [
+                      'NATIONAL_ID',
+                      'DRIVING_LICENSE',
+                    ]) ||
+                    !app.vehicles.some(
+                      (v) => v.verification_status === 'APPROVED',
+                    )
+                  }
+                  onClick={() =>
+                    open({ kind: 'driver' }, 'driver application', 'APPROVED')
+                  }
                 >
-                  <CheckCircle2 size={15} />
                   Approve driver
                 </Button>
-                <Button variant="outline" onClick={() => setAction('reject')}>
-                  <XCircle size={15} />
-                  Reject application
+                <Button
+                  variant="outline"
+                  disabled={
+                    busy || app.driver.verification_status === 'REJECTED'
+                  }
+                  onClick={() =>
+                    open({ kind: 'driver' }, 'driver application', 'REJECTED')
+                  }
+                >
+                  Reject driver
                 </Button>
-                <span className="ml-1 text-sm text-amber-700">
-                  {reviewed.length} of 4 documents reviewed
-                </span>
+                <Button
+                  variant="destructive"
+                  disabled={
+                    busy || app.driver.verification_status !== 'APPROVED'
+                  }
+                  onClick={() =>
+                    open({ kind: 'driver' }, 'driver application', 'SUSPENDED')
+                  }
+                >
+                  Suspend driver
+                </Button>
               </div>
-            </Card>
-          )}
-          {driver.verification === 'Rejected' && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-              <strong>Application rejected.</strong>
-              <p className="mt-1">
-                {driverAudit.find((a) => a.action === 'Driver rejected')
-                  ?.reason ||
-                  'The driver must resubmit valid documents for review.'}
+              <p className="mt-3 text-xs text-slate-500">
+                Driver approval requires approved identity and license
+                documents, and at least one approved vehicle. The service
+                validates final eligibility.
               </p>
-            </div>
-          )}
-          <Card>
-            <CardHeading
-              title="Submitted documents"
-              description="Demo documents for the verification workflow"
-            />
-            <div className="divide-y divide-slate-100 px-5">
-              {documentNames.map((name) => (
-                <div key={name} className="flex items-center gap-3 py-4">
-                  <span className="rounded-lg bg-slate-100 p-2.5 text-slate-500">
-                    <FileText size={19} />
-                  </span>
-                  <div className="flex-1">
-                    <p className="text-sm font-medium">{name}</p>
-                    <p className="mt-1 text-sm text-slate-400">
-                      PDF · Sample document · Submitted{' '}
-                      {formatDate(driver.joined)}
+            </Card>
+            <Card className="p-5">
+              <h2 className="text-lg font-semibold">Ride eligibility</h2>
+              <p className="mt-3 font-medium">
+                {app.eligibility.can_accept_rides
+                  ? 'Can accept rides'
+                  : 'Cannot accept rides'}
+              </p>
+              <ul className="mt-2 list-inside list-disc text-sm text-slate-500">
+                {app.eligibility.reasons.map((reason, index) => (
+                  <li key={index}>{reason}</li>
+                ))}
+              </ul>
+              <p className="mt-3 break-all text-sm text-slate-500">
+                Eligible vehicle IDs:{' '}
+                {app.eligibility.eligible_vehicle_ids.join(', ') || 'None'}
+              </p>
+            </Card>
+            <Card className="p-5">
+              <h2 className="mb-3 text-lg font-semibold">Driver documents</h2>
+              {documents(app.documents)}
+            </Card>
+            <h2 className="text-xl font-semibold">Vehicles</h2>
+            {!app.vehicles.length && (
+              <Card className="p-5">No vehicles submitted.</Card>
+            )}
+            {app.vehicles.map((vehicle) => (
+              <Card className="p-5" key={vehicle.id}>
+                <div className="flex flex-wrap justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-semibold">
+                      {vehicle.registration_number || 'Vehicle'}
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {[
+                        vehicle.make,
+                        vehicle.model,
+                        vehicle.manufacture_year,
+                        vehicle.color,
+                        vehicle.vehicle_type,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
+                    <p className="mt-1 break-all text-xs text-slate-500">
+                      {vehicle.id}
+                    </p>
+                    <ReviewMetadata item={vehicle} />
                   </div>
-                  {reviewed.includes(name) && (
-                    <CheckCircle2 size={16} className="text-brand-600" />
-                  )}
+                  <Badge>{statusLabel(vehicle.verification_status)}</Badge>
+                </div>
+                <div className="my-4 flex gap-2">
+                  <Button
+                    disabled={
+                      busy ||
+                      vehicle.verification_status === 'APPROVED' ||
+                      !requiredApproved(vehicle.documents, [
+                        'REGISTRATION_CERTIFICATE',
+                        'INSURANCE_CERTIFICATE',
+                      ])
+                    }
+                    onClick={() =>
+                      open(
+                        { kind: 'vehicle', vehicleId: vehicle.id },
+                        vehicle.registration_number || 'vehicle',
+                        'APPROVED',
+                      )
+                    }
+                  >
+                    Approve vehicle
+                  </Button>
                   <Button
                     variant="outline"
-                    size="sm"
-                    onClick={() => setDocument(name)}
+                    disabled={
+                      busy || vehicle.verification_status === 'REJECTED'
+                    }
+                    onClick={() =>
+                      open(
+                        { kind: 'vehicle', vehicleId: vehicle.id },
+                        vehicle.registration_number || 'vehicle',
+                        'REJECTED',
+                      )
+                    }
                   >
-                    <Eye size={13} />
-                    Review
+                    Reject vehicle
                   </Button>
                 </div>
-              ))}
-            </div>
-          </Card>
-          <Card>
-            <CardHeading title="Registered vehicle" />
-            <div className="flex flex-wrap items-center gap-5 px-5 pb-5">
-              <div className="flex h-24 w-32 items-center justify-center rounded-xl bg-slate-50 text-slate-400">
-                <CarFront size={56} strokeWidth={1} />
-              </div>
-              <div>
-                <p className="text-lg font-semibold">{driver.vehicle}</p>
-                <p className="mt-1 text-sm text-slate-500">{driver.plate}</p>
-                <div className="mt-3 flex gap-2">
-                  <Badge>{driver.vehicleType}</Badge>
-                  <span className="text-sm text-slate-400">
-                    Registration year · 2022
-                  </span>
-                </div>
-              </div>
-            </div>
-          </Card>
-          <Card>
-            <CardHeading title="Recent journeys" />
-            <div className="px-5 pb-5">
-              {rides
-                .filter((r) => r.driverId === id)
-                .slice(0, 3)
-                .map((r) => (
-                  <Link
-                    key={r.id}
-                    to={`/rides/${r.id}`}
-                    className="flex items-center justify-between gap-3 border-b border-slate-100 py-3 last:border-0"
-                  >
-                    <div>
-                      <p className="text-sm font-medium">
-                        {r.id}
-                        <span className="ml-3 text-sm font-normal text-slate-400">
-                          {formatDate(r.date)}
-                        </span>
-                      </p>
-                      <p className="mt-1 text-sm text-slate-500">
-                        {r.pickup} to {r.dropoff}
-                      </p>
-                    </div>
-                    <Badge>{r.status}</Badge>
-                  </Link>
-                ))}
-              {!rides.some((r) => r.driverId === id) && (
-                <p className="py-4 text-sm text-slate-400">
-                  No recent sample journeys for this driver.
+                <p className="mb-3 text-xs text-slate-500">
+                  Vehicle approval requires approved registration and insurance
+                  documents.
                 </p>
-              )}
-            </div>
-          </Card>
-        </div>
-      </div>
-      <Dialog
-        open={!!document}
-        onOpenChange={(open) => {
-          if (!open) setDocument(null)
-        }}
-        title={document || 'Document'}
-        description="Sample document preview. Contains fictional data for frontend review only."
-      >
-        <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-6">
-          <div className="absolute top-1/2 -left-4 rotate-[-25deg] text-5xl font-black tracking-widest text-slate-200/70">
-            SAMPLE ONLY
+                {documents(vehicle.documents, vehicle.id)}
+              </Card>
+            ))}
           </div>
-          <div className="relative">
-            <ShieldCheck size={32} className="mb-5 text-brand-700" />
-            <p className="text-sm font-semibold uppercase tracking-widest text-slate-400">
-              HopOn document preview
-            </p>
-            <h3 className="mt-2 text-xl font-semibold">{document}</h3>
-            <dl className="mt-5 grid grid-cols-2 gap-5">
-              <div>
-                <dt className="text-sm text-slate-400">Full name</dt>
-                <dd className="mt-1 text-sm font-medium">{driver.name}</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-slate-400">Reference</dt>
-                <dd className="mt-1 text-sm font-medium">DEMO-{driver.id}</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-slate-400">Issued</dt>
-                <dd className="mt-1 text-sm">01 Jan 2026</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-slate-400">Valid until</dt>
-                <dd className="mt-1 text-sm">31 Dec 2027</dd>
-              </div>
-            </dl>
-            <div className="mt-6 h-10 rounded bg-[repeating-linear-gradient(90deg,#334155_0px,#334155_2px,transparent_2px,transparent_5px)] opacity-30" />
-          </div>
-        </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setDocument(null)}>
-            Close
-          </Button>
-          {driver.verification === 'Pending' && (
-            <Button
-              onClick={() => {
-                if (document)
-                  setReviews((all) => ({
-                    ...all,
-                    [driver.id]: [
-                      ...new Set([...(all[driver.id] || []), document]),
-                    ],
-                  }))
-                setDocument(null)
-                notify('Document marked as reviewed')
-              }}
-            >
-              <CheckCircle2 size={15} />
-              Mark as reviewed
-            </Button>
-          )}
-        </div>
-      </Dialog>
-      <ConfirmAction
-        open={action !== null}
-        onClose={() => setAction(null)}
-        title={
-          action === 'approve'
-            ? 'Approve this driver?'
-            : action === 'reject'
-              ? 'Reject this application?'
-              : suspended
-                ? 'Reactivate driver account?'
-                : 'Suspend driver account?'
-        }
-        description={`${driver.name} · ${driver.id}. This updates the local demo record.`}
-        label={
-          action === 'approve'
-            ? 'Approve driver'
-            : action === 'reject'
-              ? 'Reject application'
-              : suspended
-                ? 'Reactivate account'
-                : 'Suspend account'
-        }
-        dangerous={action === 'reject' || (action === 'suspend' && !suspended)}
-        requireReason={action !== 'approve'}
-        onConfirm={(reason) => {
-          if (action === 'approve' || action === 'reject') {
-            verifyDriver(
-              driver.id,
-              action === 'approve' ? 'Approved' : 'Rejected',
-              reason || 'All four submitted documents reviewed and verified.',
-            )
-            notify(
-              action === 'approve'
-                ? 'Driver approved successfully'
-                : 'Application rejected',
-            )
-          } else {
-            updateAccount(
-              'driver',
-              driver.id,
-              suspended ? 'Active' : 'Suspended',
-              reason,
-            )
-            notify(`Driver account ${suspended ? 'reactivated' : 'suspended'}`)
-          }
-        }}
-      />
+        )
+      )}
+      {action && (
+        <ReviewDialog
+          key={`${action.target.kind}-${action.title}-${action.status}`}
+          action={action}
+          busy={busy}
+          error={error}
+          onClose={() => {
+            if (!busy) setAction(null)
+          }}
+          onSubmit={(reason) => void submit(reason)}
+        />
+      )}
+      {selection && (
+        <DocumentViewer
+          driverId={id}
+          selection={selection}
+          onClose={() => setSelection(null)}
+        />
+      )}
     </>
   )
 }
