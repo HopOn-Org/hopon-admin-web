@@ -16,6 +16,8 @@ const reviewMetadata = {
 const driverSchema = z.object({
   id: z.string().min(1),
   user_id: z.string().nullish(),
+  first_name: z.string().nullish(),
+  last_name: z.string().nullish(),
   license_number: z.string().nullish(),
   license_expiry: z.string().nullish(),
   submitted_at: z.string().nullish(),

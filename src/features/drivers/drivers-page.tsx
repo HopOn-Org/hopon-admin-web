@@ -73,7 +73,7 @@ export function DriversPage() {
   }
   const rows =
     query.data?.drivers.filter((driver) =>
-      `${driver.id} ${driver.user_id || ''} ${driver.license_number || ''}`
+      `${driver.first_name || ''} ${driver.last_name || ''} ${driver.license_number || ''}`
         .toLowerCase()
         .includes(search.toLowerCase()),
     ) || []
@@ -115,7 +115,7 @@ export function DriversPage() {
             Search this page
             <input
               className="input mt-2"
-              placeholder="Driver ID, user ID or license"
+              placeholder="Driver name or license"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -147,7 +147,7 @@ export function DriversPage() {
                 <thead className="bg-slate-50 text-slate-500">
                   <tr>
                     {[
-                      'Driver ID',
+                      'Driver name',
                       'License',
                       'Status',
                       'License expiry',
@@ -164,12 +164,9 @@ export function DriversPage() {
                   {rows.map((driver) => (
                     <tr key={driver.id} className="border-t border-slate-100">
                       <td className="max-w-64 break-all px-5 py-4">
-                        {driver.id}
-                        {driver.user_id && (
-                          <p className="mt-1 text-xs text-slate-500">
-                            User: {driver.user_id}
-                          </p>
-                        )}
+                        {[driver.first_name, driver.last_name]
+                          .filter(Boolean)
+                          .join(' ') || 'Name not provided'}
                       </td>
                       <td className="px-5 py-4">
                         {driver.license_number || 'Not provided'}
